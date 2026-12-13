@@ -1,0 +1,867 @@
+{
+  "name": "Pixelloom image to video",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000001",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a001",
+              "name": "source_image_url",
+              "value": "https://example.com/replace-with-your-image.png",
+              "type": "string"
+            },
+            {
+              "id": "a002",
+              "name": "content_type",
+              "value": "image/png",
+              "type": "string"
+            },
+            {
+              "id": "a003",
+              "name": "mode",
+              "value": "i2v",
+              "type": "string"
+            },
+            {
+              "id": "a004",
+              "name": "prompt",
+              "value": "### Segment 1\npictures: <Picture 1>\n<Picture 1> is the first frame: a paper boat rests near the left bank of a quiet stream, pointing downstream; close camera distance. [at 1s] It begins drifting toward the center. [at 4s] It turns gently downstream.",
+              "type": "string"
+            },
+            {
+              "id": "a005",
+              "name": "orientation",
+              "value": "landscape",
+              "type": "string"
+            },
+            {
+              "id": "a006",
+              "name": "max_polls",
+              "value": 120,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000002",
+      "name": "Set workflow inputs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.source_image_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000003",
+      "name": "Fetch image as binary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst buffer = await this.helpers.getBinaryDataBuffer(0, 'data');\nreturn [{ json: { ...item.json, image_bytes: buffer.length }, binary: item.binary }];"
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000020",
+      "name": "Measure image bytes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        790,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pixelloom.dev/v1/uploads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content_type: $('Measure image bytes').first().binary.data.mimeType || $('Set workflow inputs').first().json.content_type, bytes: $('Measure image bytes').first().json.image_bytes }) }}",
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000004",
+      "name": "Create upload slot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Pixelloom X-Api-Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "={{ $json.fields['Content-Type'] }}"
+            },
+            {
+              "name": "Content-Length",
+              "value": "={{ $json.fields['Content-Length'] }}"
+            },
+            {
+              "name": "If-None-Match",
+              "value": "={{ $json.fields['If-None-Match'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000005",
+      "name": "Upload image to S3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const upload = $('Create upload slot').first().json;\nconst input = $('Set workflow inputs').first().json;\n// idempotency_key comes from the Generate idempotency key node: 32 hex characters, 128 random bits, valid base64url.\nconst key = $input.first().json.idempotency_key;\nreturn [{ json: { ...input, upload_id: upload.upload_id, idempotency_key: key, poll_count: 0 } }];"
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000006",
+      "name": "Prepare render and idempotency key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pixelloom.dev/v1/renders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ mode: $json.mode, prompt: $json.prompt, first_frame: $json.upload_id, orientation: $json.orientation }) }}",
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000007",
+      "name": "Create render",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Pixelloom X-Api-Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b001",
+              "name": "render_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "b002",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "b003",
+              "name": "poll_after_s",
+              "value": "={{ $json.poll_after_s || 15 }}",
+              "type": "number"
+            },
+            {
+              "id": "b004",
+              "name": "poll_count",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "b005",
+              "name": "max_polls",
+              "value": "={{ $('Set workflow inputs').first().json.max_polls }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000008",
+      "name": "Initialize polling",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.poll_after_s }}",
+        "unit": "seconds"
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000009",
+      "name": "Wait before status check",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://pixelloom.dev/v1/renders/{{ $('Initialize polling').first().json.render_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000010",
+      "name": "Get render status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2220,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Pixelloom X-Api-Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const status = $input.first().json;\nconst initial = $('Initialize polling').first().json;\nreturn [{ json: { ...status, poll_count: $runIndex + 1, max_polls: initial.max_polls, poll_after_s: status.poll_after_s || initial.poll_after_s || 15 } }];"
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000019",
+      "name": "Count status check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2330,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c001",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000011",
+      "name": "Render succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c002",
+              "leftValue": "={{ ['failed','rejected','payment_failed','cancelled'].includes($json.status) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000012",
+      "name": "Render failed or cancelled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2660,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://pixelloom.dev/v1/renders/{{ $('Initialize polling').first().json.render_id }}/download",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000013",
+      "name": "Get short-lived download URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2660,
+        180
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Pixelloom X-Api-Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "video"
+            }
+          }
+        }
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000014",
+      "name": "Download MP4 within URL lifetime",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d001",
+              "name": "render_id",
+              "value": "={{ $('Initialize polling').first().json.render_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d002",
+              "name": "status",
+              "value": "={{ $('Get render status').first().json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "d003",
+              "name": "error",
+              "value": "={{ $('Get render status').first().json.error }}",
+              "type": "object"
+            },
+            {
+              "id": "d004",
+              "name": "refund",
+              "value": "={{ $('Get render status').first().json.refund }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000015",
+      "name": "Return terminal failure details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2880,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e001",
+              "name": "render_id",
+              "value": "={{ $json.render_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e002",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "e003",
+              "name": "poll_after_s",
+              "value": "={{ $json.poll_after_s || 15 }}",
+              "type": "number"
+            },
+            {
+              "id": "e004",
+              "name": "poll_count",
+              "value": "={{ $json.poll_count }}",
+              "type": "number"
+            },
+            {
+              "id": "e005",
+              "name": "max_polls",
+              "value": "={{ $json.max_polls }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000016",
+      "name": "Prepare next poll",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2880,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f001",
+              "leftValue": "={{ $json.poll_count < $json.max_polls }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000017",
+      "name": "Poll limit remains?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3100,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "g001",
+              "name": "render_id",
+              "value": "={{ $json.render_id }}",
+              "type": "string"
+            },
+            {
+              "id": "g002",
+              "name": "status",
+              "value": "poll_limit_reached",
+              "type": "string"
+            },
+            {
+              "id": "g003",
+              "name": "message",
+              "value": "Polling stopped at the configured maximum. Resume by checking this render ID manually.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0f8f8052-2c0e-4f7a-8e65-000000000018",
+      "name": "Return poll limit",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3320,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// HTTP Request nodes drop the incoming binary, so re-attach the fetched image before the S3 PUT.\nreturn [{ json: $input.first().json, binary: $('Measure image bytes').first().binary }];"
+      },
+      "id": "attach-image-binary",
+      "name": "Attach image to upload slot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1010,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "action": "generate",
+        "dataPropertyName": "idempotency_key",
+        "encodingType": "hex",
+        "stringLength": 32
+      },
+      "id": "generate-idempotency-key",
+      "name": "Generate idempotency key",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        1230,
+        460
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Set workflow inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set workflow inputs": {
+      "main": [
+        [
+          {
+            "node": "Fetch image as binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch image as binary": {
+      "main": [
+        [
+          {
+            "node": "Measure image bytes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Measure image bytes": {
+      "main": [
+        [
+          {
+            "node": "Create upload slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create upload slot": {
+      "main": [
+        [
+          {
+            "node": "Attach image to upload slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload image to S3": {
+      "main": [
+        [
+          {
+            "node": "Generate idempotency key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare render and idempotency key": {
+      "main": [
+        [
+          {
+            "node": "Create render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create render": {
+      "main": [
+        [
+          {
+            "node": "Initialize polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize polling": {
+      "main": [
+        [
+          {
+            "node": "Wait before status check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before status check": {
+      "main": [
+        [
+          {
+            "node": "Get render status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get render status": {
+      "main": [
+        [
+          {
+            "node": "Count status check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count status check": {
+      "main": [
+        [
+          {
+            "node": "Render succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Get short-lived download URL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Render failed or cancelled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render failed or cancelled?": {
+      "main": [
+        [
+          {
+            "node": "Return terminal failure details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare next poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get short-lived download URL": {
+      "main": [
+        [
+          {
+            "node": "Download MP4 within URL lifetime",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download MP4 within URL lifetime": {
+      "main": [
+        []
+      ]
+    },
+    "Return terminal failure details": {
+      "main": [
+        []
+      ]
+    },
+    "Prepare next poll": {
+      "main": [
+        [
+          {
+            "node": "Poll limit remains?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll limit remains?": {
+      "main": [
+        [
+          {
+            "node": "Wait before status check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return poll limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return poll limit": {
+      "main": [
+        []
+      ]
+    },
+    "Attach image to upload slot": {
+      "main": [
+        [
+          {
+            "node": "Upload image to S3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate idempotency key": {
+      "main": [
+        [
+          {
+            "node": "Prepare render and idempotency key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b740adcb-58e7-45bd-a9db-b7e115876a21",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
