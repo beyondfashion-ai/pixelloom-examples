@@ -2,6 +2,102 @@
   "name": "Pixelloom image to video",
   "nodes": [
     {
+      "parameters": {
+        "content": "## 1. Fetch the input image\nEdit **Set workflow inputs** first: image URL, mode, prompt and orientation. Each run costs 10 credits.",
+        "height": 260,
+        "width": 1000,
+        "color": 4
+      },
+      "id": "sticky-1",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Upload the image\nCreates an upload slot, then PUTs the bytes to S3 with the returned headers. The API key is not sent to S3.",
+        "height": 260,
+        "width": 1000,
+        "color": 5
+      },
+      "id": "sticky-2",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Create the render\nOne Idempotency-Key per run. Never submit a second render with a new key after an error.",
+        "height": 260,
+        "width": 780,
+        "color": 6
+      },
+      "id": "sticky-3",
+      "name": "Section 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Poll until finished\nWaits poll_after_s seconds between status checks and stops at max_polls.",
+        "height": 260,
+        "width": 1160,
+        "color": 3
+      },
+      "id": "sticky-4",
+      "name": "Section 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        1060
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Download the MP4\nThe download URL expires after 120 seconds, so the file is fetched immediately.",
+        "height": 260,
+        "width": 640,
+        "color": 7
+      },
+      "id": "sticky-5",
+      "name": "Section 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        1060
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Failure and limit lanes\nFailed, rejected, payment_failed and cancelled renders return status, error and refund. When max_polls is reached the render ID is returned so you can check it later.",
+        "height": 460,
+        "width": 1500,
+        "color": 2
+      },
+      "id": "sticky-6",
+      "name": "Section 6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        860,
+        1340
+      ]
+    },
+    {
       "parameters": {},
       "id": "0f8f8052-2c0e-4f7a-8e65-000000000001",
       "name": "When clicking ‘Test workflow’",
@@ -9,7 +105,7 @@
       "typeVersion": 1,
       "position": [
         240,
-        300
+        200
       ]
     },
     {
@@ -61,8 +157,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        460,
-        300
+        520,
+        200
       ]
     },
     {
@@ -82,8 +178,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        680,
-        300
+        800,
+        200
       ]
     },
     {
@@ -95,8 +191,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        790,
-        440
+        1080,
+        200
       ]
     },
     {
@@ -124,8 +220,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        900,
-        300
+        240,
+        520
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -164,8 +260,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1120,
-        300
+        800,
+        520
       ]
     },
     {
@@ -177,8 +273,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1340,
-        300
+        240,
+        840
       ]
     },
     {
@@ -206,8 +302,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1560,
-        300
+        520,
+        840
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -258,8 +354,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1780,
-        300
+        800,
+        840
       ]
     },
     {
@@ -272,8 +368,8 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        2000,
-        300
+        240,
+        1160
       ]
     },
     {
@@ -289,8 +385,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2220,
-        300
+        520,
+        1160
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -307,8 +403,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2330,
-        300
+        800,
+        1160
       ]
     },
     {
@@ -340,8 +436,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2440,
-        300
+        1080,
+        1160
       ]
     },
     {
@@ -374,8 +470,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2660,
-        420
+        1080,
+        1440
       ]
     },
     {
@@ -391,8 +487,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2660,
-        180
+        1360,
+        1160
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -417,8 +513,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2880,
-        180
+        1640,
+        1160
       ]
     },
     {
@@ -458,8 +554,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2880,
-        460
+        1080,
+        1680
       ]
     },
     {
@@ -505,8 +601,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2880,
-        600
+        1360,
+        1440
       ]
     },
     {
@@ -539,8 +635,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3100,
-        600
+        1640,
+        1440
       ]
     },
     {
@@ -574,8 +670,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3320,
-        720
+        1920,
+        1440
       ]
     },
     {
@@ -587,8 +683,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1010,
-        460
+        520,
+        520
       ]
     },
     {
@@ -603,8 +699,8 @@
       "type": "n8n-nodes-base.crypto",
       "typeVersion": 2,
       "position": [
-        1230,
-        460
+        1080,
+        520
       ]
     }
   ],

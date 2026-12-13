@@ -24,6 +24,18 @@ for (const [source, outputs] of Object.entries(workflow.connections ?? {})) {
   }
 }
 
+// Layout: no two non-note nodes may sit closer than 200 x 100 px, so the canvas stays readable.
+const placed = nodes.filter((node) => node.type !== 'n8n-nodes-base.stickyNote');
+for (let i = 0; i < placed.length; i++) {
+  for (let j = i + 1; j < placed.length; j++) {
+    const [ax, ay] = placed[i].position ?? [0, 0];
+    const [bx, by] = placed[j].position ?? [0, 0];
+    if (Math.abs(ax - bx) < 200 && Math.abs(ay - by) < 100) {
+      errors.push('nodes overlap on the canvas: ' + placed[i].name + ' and ' + placed[j].name);
+    }
+  }
+}
+
 if (/webhook[_]url/i.test(raw)) errors.push('workflow must not include a webhook field');
 if (/\b(?:sk|pk|api|key)[-_][A-Za-z0-9_-]{16,}\b/i.test(raw)) errors.push('possible secret/token found');
 if (/c_[A-Za-z0-9_-]+|n_ai_[A-Za-z0-9_-]+/.test(raw)) errors.push('bench image path found');
